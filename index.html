@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clareira do Foco 3D</title>
+<meta name="claude:search" content="Versão em 3D de um protótipo de jogos curtos para crianças praticarem atenção, espera, memória de sequência e troca de regra. Inclui uma pausa de respiração e um resumo para o adulto. Não é teste nem tratamento.">
+<style>
+:root{--bg:#eef6f1;--card:#fff;--ink:#173a33;--mut:#52706a;--acc:#1f7a66;--sun:#ffd166;--line:#cfe3da}
+@media(prefers-color-scheme:dark){:root{--bg:#10201d;--card:#19302b;--ink:#e7f5ef;--mut:#9dbcb3;--acc:#48b89c;--line:#2c4a43}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:460px;margin:auto;padding:16px}h1{margin:4px 0;font-size:28px}h2{margin:0 0 8px;font-size:21px}p{color:var(--mut);margin:6px 0}
+button{font:inherit;cursor:pointer;border:0;border-radius:18px;padding:14px 18px;background:var(--acc);color:#fff;font-weight:700;touch-action:manipulation}
+.card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:16px;margin:12px 0;text-align:center}
+.menu button{display:block;width:100%;text-align:left;margin:10px 0;background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.menu small{display:block;color:var(--mut);font-weight:400}
+.alt{background:transparent;color:var(--acc);border:2px solid var(--acc)}
+.big{font-size:110px;line-height:1;height:190px;width:100%;display:flex;align-items:center;justify-content:center;background:var(--card);color:var(--ink);border:3px dashed var(--line)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.tile{aspect-ratio:1;background:var(--line);font-size:30px;padding:0}.tile.on{background:var(--sun)}
+.row{display:flex;gap:10px}.row button{flex:1;font-size:44px}
+#msg{min-height:28px;font-weight:700;color:var(--ink)}
+table{width:100%;font-size:14px;border-collapse:collapse;text-align:left}td{border-top:1px solid var(--line);padding:6px 2px}
+#bal{width:80px;height:80px;border-radius:50%;background:var(--sun);margin:70px auto;transition:transform 4s ease-in-out}
+</style></head><body><main id="app"></main>
+<script>
+const app=document.getElementById('app'),KEY='clareira-v1';
+let log=[];try{log=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+let timers=[],run=0;
+const later=(f,ms)=>timers.push(setTimeout(f,ms));
+const stop=()=>{timers.forEach(clearTimeout);timers=[];run++};
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+function save(game,text){log.unshift({d:new Date().toLocaleString('pt-BR'),game,text});log=log.slice(0,30);try{localStorage.setItem(KEY,JSON.stringify(log))}catch(e){}}
+function screen(h){app.innerHTML=h}
+const back='<button class="alt" onclick="home()">← Voltar</button>';
+function home(){stop();screen(`<h1>🌳 Clareira do Foco</h1><p>Escolha uma aventura. Cada uma dura cerca de 1 minuto.</p>
+<div class="menu">
+<button onclick="intro(0)">⭐ Caça-estrelas<small>Toque na estrela, segure a mão na abelha</small></button>
+<button onclick="intro(1)">🪨 Trilha das pedras<small>Lembre o caminho e repita</small></button>
+<button onclick="intro(2)">🔀 Regra maluca<small>Preste atenção: a regra muda</small></button>
+<button onclick="breathe()">🎈 Balão calmo<small>Uma pausa para respirar</small></button>
+</div><button class="alt" onclick="report()">Para o adulto: resultados</button>`)}
+const G=[['⭐ Caça-estrelas','Quando aparecer ⭐, toque no quadro. Quando aparecer 🐝, não toque.',stars],
+['🪨 Trilha das pedras','Olhe as pedras acenderem. Depois toque nelas na mesma ordem.',trail],
+['🔀 Regra maluca','Olhe a regra no alto. Ela pode ser COR ou FORMA.',rules]];
+function intro(i){stop();screen(`<div class="card"><h2>${G[i][0]}</h2><p>${G[i][1]}</p><button id="go">Começar</button></div>${back}`);$('go').onclick=G[i][2]}
+function end(i,praise,text){save(G[i][0],text);screen(`<div class="card"><h2>Você terminou! 🎉</h2><p>${praise}</p><button onclick="intro(${i})">Jogar de novo</button></div><button class="alt" onclick="breathe()">🎈 Fazer uma pausa</button> ${back}`)}
+function stars(){stop();const N=28,seq=Array.from({length:N},(_,k)=>k<7);for(let k=N-1;k;k--){const j=rnd(k+1);[seq[k],seq[j]]=[seq[j],seq[k]]}
+let i=0,win=1500,hit=0,miss=0,fa=0,ok=0,rts=[],t0=0,done=true,streak=0;
+screen(`<p id="prog"></p><button class="big" id="pad"></button><p id="msg"></p>${back}`);
+const pad=$('pad');
+function result(good,m){$('msg').textContent=m;streak=good?streak+1:0;if(streak>=3){win=Math.max(800,win-100);streak=0}if(!good)win=Math.min(2000,win+150)}
+pad.onpointerdown=()=>{if(done)return;done=true;const bee=pad.dataset.bee==='1';pad.textContent=bee?'🐝':'✨';
+if(bee){fa++;result(false,'Ops, era abelha. Respire e siga!')}else{hit++;rts.push(performance.now()-t0);result(true,'Isso!')}};
+function next(){if(i>=N){const n=rts.length,m=n?rts.reduce((a,b)=>a+b,0)/n:0,sd=n?Math.sqrt(rts.reduce((a,b)=>a+(b-m)**2,0)/n):0;
+return end(0,`Você pegou ${hit} estrelas e deixou ${ok} abelhas passarem.`,`estrelas ${hit}/21 (perdidas ${miss}); toques na abelha ${fa}/7; reação média ${Math.round(m)} ms; variação ${Math.round(sd)} ms`)}
+const bee=seq[i++];$('prog').textContent=`${i} de ${N}`;$('msg').textContent='';pad.dataset.bee=bee?1:0;pad.textContent=bee?'🐝':'⭐';done=false;t0=performance.now();
+later(()=>{if(!done){done=true;if(bee){ok++;result(true,'Boa espera!')}else{miss++;result(false,'Essa escapou.')}}pad.textContent='';later(next,500+rnd(500))},win)}
+later(next,700)}
+function trail(){stop();let len=2,best=0,fails=0,seq=[],pos=0,open=false;
+screen(`<p id="prog"></p><div class="grid">${Array.from({length:9},(_,k)=>`<button class="tile" data-k="${k}" aria-label="pedra ${k+1}"></button>`).join('')}</div><p id="msg"></p>${back}`);
+const t=[...document.querySelectorAll('.tile')];
+const flash=(k,ms)=>{t[k].classList.add('on');later(()=>t[k].classList.remove('on'),ms)};
+function show(){open=false;pos=0;seq=[];while(seq.length<len){const k=rnd(9);if(k!==seq.at(-1))seq.push(k)}
+$('prog').textContent=`Caminho com ${len} pedras`;$('msg').textContent='Só olhe 👀';
+seq.forEach((k,n)=>later(()=>flash(k,550),900+n*850));later(()=>{open=true;$('msg').textContent='Sua vez 👆'},900+len*850)}
+t.forEach(b=>b.onpointerdown=()=>{if(!open)return;const k=+b.dataset.k;flash(k,250);
+if(k!==seq[pos]){open=false;fails++;$('msg').textContent='Quase! Vamos tentar outro caminho.'}
+else if(++pos===len){open=false;best=Math.max(best,len);len++;$('msg').textContent='Conseguiu! ✨'}else return;
+later(()=>{(fails>=2||len>8)?end(1,best?`Seu maior caminho teve ${best} pedras.`:'Você tentou, e isso conta. Vamos de novo?',`maior sequência ${best}; erros ${fails}`):show()},1200)});
+show()}
+function rules(){stop();const N=20;let i=0,ok=0,sw=0,swOk=0,same=0,sameOk=0,rule='COR',cur,lock=false,changed=false;
+screen(`<p id="prog"></p><div class="card"><h2 id="rule"></h2><div id="item" style="font-size:90px"></div></div><p>COR: azul ou vermelho · FORMA: bola ou quadrado</p><div class="row"><button id="a" aria-label="azul ou bola"></button><button id="b" aria-label="vermelho ou quadrado"></button></div><p id="msg"></p>${back}`);
+function next(){if(i>=N)return end(2,`Você acertou ${ok} de ${N}.`,`acertos ${ok}/${N}; após troca de regra ${swOk}/${sw}; sem troca ${sameOk}/${same}`);
+changed=i>0&&i%4===0;if(changed)rule=rule==='COR'?'FORMA':'COR';i++;
+cur=[['🔵',0,0],['🟦',0,1],['🔴',1,0],['🟥',1,1]][rnd(4)];
+$('prog').textContent=`${i} de ${N}`;$('rule').textContent=(changed?'🔔 Mudou! ':'')+'Regra: '+rule;$('item').textContent=cur[0];$('msg').textContent='';
+$('a').textContent=rule==='COR'?'🔵':'⚪';$('b').textContent=rule==='COR'?'🔴':'⬜';lock=false}
+function pick(v){if(lock)return;lock=true;const good=v===cur[rule==='COR'?1:2];if(good)ok++;
+if(changed){sw++;if(good)swOk++}else{same++;if(good)sameOk++}
+$('msg').textContent=good?'Isso! ⭐':'Olhe a regra lá em cima.';later(next,900)}
+$('a').onclick=()=>pick(0);$('b').onclick=()=>pick(1);next()}
+function breathe(){stop();screen(`<div class="card"><h2 id="say">Sente confortável</h2><div id="bal"></div><p>Siga o balão, sem pressa.</p></div>${back}`);
+let n=0;const b=$('bal');function cycle(){if(n++>=5){$('say').textContent='Muito bem 💛';return}
+$('say').textContent='Puxe o ar…';b.style.transform='scale(2.4)';later(()=>{$('say').textContent='Solte devagar…';b.style.transform='scale(1)';later(cycle,4500)},4200)}later(cycle,1200)}
+function report(){stop();screen(`<div class="card"><h2>Resultados neste aparelho</h2><p>Servem para observar, não para diagnosticar. Sono, fome, barulho e prática mudam os números.</p>
+<table>${log.map(r=>`<tr><td>${r.d}<br><b>${r.game}</b><br>${r.text}</td></tr>`).join('')||'<tr><td>Nada ainda. Jogue uma partida.</td></tr>'}</table></div>
+<button id="cp">Copiar</button> <button class="alt" id="rm">Apagar</button> ${back}`);
+$('cp').onclick=()=>navigator.clipboard?.writeText(log.map(r=>`${r.d} | ${r.game} | ${r.text}`).join('\n')).then(()=>$('cp').textContent='Copiado!').catch(()=>$('cp').textContent='Não foi possível');
+let sure=false;$('rm').onclick=()=>{if(!sure){sure=true;$('rm').textContent='Toque de novo para apagar';return}log=[];try{localStorage.removeItem(KEY)}catch(e){}report()}}
+home();
+</script><script src="arcade.js"></script><script src="mais.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="tres.js"></script></body></html>
